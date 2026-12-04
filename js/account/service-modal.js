@@ -393,7 +393,9 @@
 
         var opts = '<option value="">-- اختر الكمية --</option>';
         (gameData.amounts || []).forEach(function(a) {
-            opts += '<option value="' + a.value + '" data-price="' + a.price + '">' + a.display + ' — ' + a.price + '$</option>';
+            // فئة نفذت من المخزون ← تظهر معطّلة
+            opts += '<option value="' + a.value + '" data-price="' + a.price + '"' + (a.soldout ? ' disabled' : '') + '>'
+                + a.display + ' — ' + (a.soldout ? 'نفذ المخزون' : a.price + '$') + '</option>';
         });
 
         container.innerHTML =

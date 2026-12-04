@@ -1972,3 +1972,13 @@ html.zm-has-bar body{padding-top:38px}
 .pe-two>input{flex:1}
 .pe-cdl{padding-bottom:.45rem}
 @media (max-width:600px){.pe-promo{grid-template-columns:1fr}.pe-head{flex-wrap:wrap}.pe-head input[type=text]{flex-basis:100%;order:3}}
+
+/* ══ نفذ المخزون لباقة واحدة داخل مجموعة ══ */
+.pmg-sub-check{display:inline-flex;align-items:center;flex-shrink:0;cursor:pointer;user-select:none}
+.pmg-sub-check input{display:none}
+.pmg-sub-check span{display:inline-flex;align-items:center;gap:4px;padding:.38rem .55rem;border-radius:8px;border:1.5px solid #dde3ea;background:#fff;color:#8a96a3;font-size:.74rem;font-weight:700;white-space:nowrap;transition:all .2s}
+.pmg-sub-check input:checked+span{background:#c0392b;border-color:#c0392b;color:#fff}
+.pmg-det-stock{border:none;border-radius:10px;padding:.7rem .9rem;font-weight:700;cursor:pointer;font-family:'Cairo',sans-serif;background:#fdecea;color:#c0392b;white-space:nowrap}
+.pmg-det-stock.out{background:#eafaf1;color:#1e8449}
+#productDetailsModal .pmg-det-stock{flex-shrink:0}
+@media (max-width:480px){ #productDetailsModal .pmg-det-stock{order:10;flex:1 1 45%} #productDetailsModal .pmg-det-full{flex:1 1 45%} #productDetailsModal .product-details-actions:has(.pmg-det-stock){flex-wrap:wrap} }

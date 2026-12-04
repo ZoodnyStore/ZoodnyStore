@@ -124,7 +124,8 @@
                     { key: 'price', label: 'سعر المفرق ($)', type: 'number' },
                     { key: 'wholesalePrice', label: 'سعر الجملة ($)', type: 'number', wholesaleOf: 'price' },
                     { key: 'cost', label: 'رأس المال ($)', type: 'number', cost: true },
-                    { key: 'display', label: 'النص المعروض', type: 'text' }
+                    { key: 'display', label: 'النص المعروض', type: 'text' },
+                    { key: 'soldout', label: 'نفذ المخزون لهذه الفئة فقط', type: 'check' }
                 ]
             }
         },
@@ -147,7 +148,8 @@
                     { key: 'name', label: 'اسم الباقة', type: 'text' },
                     { key: 'price', label: 'سعر المفرق ($)', type: 'number' },
                     { key: 'wholesalePrice', label: 'سعر الجملة ($)', type: 'number', wholesaleOf: 'price' },
-                    { key: 'cost', label: 'رأس المال ($)', type: 'number', cost: true }
+                    { key: 'cost', label: 'رأس المال ($)', type: 'number', cost: true },
+                    { key: 'soldout', label: 'نفذ المخزون لهذه الباقة فقط', type: 'check' }
                 ]
             }
         },
@@ -167,7 +169,8 @@
                     { key: 'name', label: 'اسم الباقة', type: 'text' },
                     { key: 'price', label: 'سعر المفرق ($)', type: 'number' },
                     { key: 'wholesalePrice', label: 'سعر الجملة ($)', type: 'number', wholesaleOf: 'price' },
-                    { key: 'cost', label: 'رأس المال ($)', type: 'number', cost: true }
+                    { key: 'cost', label: 'رأس المال ($)', type: 'number', cost: true },
+                    { key: 'soldout', label: 'نفذ المخزون لهذه الباقة فقط', type: 'check' }
                 ]
             }
         },
@@ -187,7 +190,8 @@
                     { key: 'name', label: 'اسم الباقة', type: 'text' },
                     { key: 'price', label: 'سعر المفرق ($)', type: 'number' },
                     { key: 'wholesalePrice', label: 'سعر الجملة ($)', type: 'number', wholesaleOf: 'price' },
-                    { key: 'cost', label: 'رأس المال ($)', type: 'number', cost: true }
+                    { key: 'cost', label: 'رأس المال ($)', type: 'number', cost: true },
+                    { key: 'soldout', label: 'نفذ المخزون لهذه الباقة فقط', type: 'check' }
                 ]
             }
         },
@@ -211,13 +215,27 @@
     ];
     PMG_SOURCES.forEach(function (src) {
         src.fields = src.fields.concat([
-            { key: 'availability', label: '<i class="fas fa-eye"></i> حالة المنتج', type: 'select', options: function () { return PMG_AVAIL_OPTIONS; } },
+            { key: 'availability', label: src.subList
+                ? '<i class="fas fa-eye"></i> حالة المجموعة كاملة <small style="color:#b7791f">(تطبّق على كل الباقات — لباقة واحدة استخدم خانة "نفذ" بجانبها بالأسفل)</small>'
+                : '<i class="fas fa-eye"></i> حالة المنتج', type: 'select', options: function () { return PMG_AVAIL_OPTIONS; } },
             { key: 'sortOrder', label: '<i class="fas fa-sort-numeric-down"></i> ترتيب الظهور — اختياري (الرقم الأصغر يظهر أولاً، والفارغ بعدها بترتيبه الحالي)', type: 'number', optional: true }
         ]);
     });
 
     function pmgGetSource(key) { return PMG_SOURCES.filter(function (s) { return s.key === key; })[0]; }
     function pmgUnavailable(it) { return !!it && (it.availability === 'soldout' || it.availability === 'hidden'); }
+    // باقة/فئة داخل مجموعة: نفذت وحدها أو المجموعة كلها
+    function pmgRowsOf(src, it) { var sl = pmgGetSource(src) && pmgGetSource(src).subList; return sl && it && Array.isArray(it[sl.key]) ? it[sl.key].filter(Boolean) : []; }
+    function pmgFindRow(src, it, rowId) { return pmgRowsOf(src, it).filter(function (r) { return String(r.id) === String(rowId); })[0] || null; }
+    // حالة بطاقة في المتجر: باقة واحدة ← حالتها، مجموعة ← نفذت إن نفذت كل باقاتها
+    function pmgCardStatus(src, it, rowId) {
+        if (!it) return '';
+        if (it.availability === 'hidden' || it.availability === 'soldout') return it.availability;
+        if (rowId !== undefined && rowId !== null) { var r = pmgFindRow(src, it, rowId); return r && r.soldout ? 'soldout' : ''; }
+        var rows = pmgRowsOf(src, it);
+        return rows.length && rows.every(function (r) { return r.soldout; }) ? 'soldout' : '';
+    }
+    window.zoodnyRowSoldout = function (row) { return !!(row && row.soldout); };
     var PMG_AVAIL_TXT = { soldout: 'نفذ المخزون', hidden: 'مخفي عن الزبائن' };
 
     // الحقول الرقمية قد تكون محفوظة كنص (من نسخ سابقة) — نحولها لأرقام حتى لا تتعطل السلة والحسابات
@@ -548,6 +566,10 @@
         var row = document.createElement('div');
         row.className = 'pmg-sub-row';
         row.innerHTML = subListSpec.fields.map(function (f) {
+            if (f.type === 'check') {
+                return '<label class="pmg-sub-check" title="' + pmgEsc(f.label) + '"><input type="checkbox" data-subfield="' + f.key + '"' +
+                    (data && data[f.key] ? ' checked' : '') + '><span><i class="fas fa-ban"></i> نفذ</span></label>';
+            }
             var v = f.cost ? (costVal !== undefined && costVal !== null ? costVal : '')
                   : (data && data[f.key] !== undefined && data[f.key] !== null ? data[f.key] : '');
             return '<input type="text" placeholder="' + f.label + '" title="' + f.label + (f.cost ? ' — للمدير فقط' : '') + '"' +
@@ -1098,7 +1120,7 @@
         Array.prototype.forEach.call(document.querySelectorAll('[data-pmg-src]'), function (card) {
             // شارة الحالة (نفذ المخزون للجميع، مخفي للمدير فقط) + زر الطلب يصبح معطّلاً
             var it = pmgGetSource(card.dataset.pmgSrc) ? pmgFindItem(card.dataset.pmgSrc, card.dataset.pmgId) : null;
-            var st = it ? it.availability : '';
+            var st = pmgCardStatus(card.dataset.pmgSrc, it, card.dataset.pmgRow);
             var rib = card.querySelector(':scope > .pmg-status-ribbon');
             card.classList.toggle('pmg-soldout', st === 'soldout');
             card.classList.toggle('pmg-hidden-item', st === 'hidden');
@@ -1211,12 +1233,19 @@
         if (!line) return false;
         try {
             var cat = line.category || '', id = String(line.id), nm = String(line.name || '').split(' | ')[0];
-            if (cat === 'games') return gamesData.some(function (g) { return pmgUnavailable(g) && (g.name === nm || String(g.id) === id); });
+            if (cat === 'games') {
+                var gv = String(line.gameValue !== undefined ? line.gameValue : ''), gd = String(line.gameDisplay || '');
+                return gamesData.some(function (g) {
+                    if (!(g.name === nm || String(g.id) === id || id.indexOf(String(g.id) + '_') === 0)) return false;
+                    if (pmgUnavailable(g)) return true;
+                    return (g.amounts || []).some(function (a) { return a && a.soldout && (String(a.value) === gv || (gd && String(a.display) === gd)); });
+                });
+            }
             if (cat === 'app') return appsData.some(function (a) { return pmgUnavailable(a) && (a.name === nm || String(a.id) === id); });
             if (/بريميوم|VPN|الدفع/.test(cat)) {
                 return [premiumActivationsData, vpnData, electronicPaymentData].some(function (arr) {
                     return arr.some(function (g) {
-                        return pmgUnavailable(g) && (g.products || []).some(function (r) { return r && String(r.id) === id && r.name === nm; });
+                        return (g.products || []).some(function (r) { return r && String(r.id) === id && r.name === nm && (r.soldout || pmgUnavailable(g)); });
                     });
                 });
             }
@@ -1570,12 +1599,14 @@
 
         // نفذ المخزون: التفاصيل ظاهرة، لكن زر الطلب معطّل
         var orderBtn = body.querySelector('.product-details-add-to-cart');
-        if (orderBtn && pmgUnavailable(it)) {
+        var detUnavail = row ? (row.soldout || pmgUnavailable(it)) : pmgUnavailable(it);
+        var detSoldout = row ? (row.soldout || it.availability === 'soldout') : it.availability === 'soldout';
+        if (orderBtn && detUnavail) {
             orderBtn.disabled = true;
             orderBtn.classList.add('pmg-det-soldout');
             orderBtn.innerHTML = '<i class="fas fa-ban"></i> نفذ المخزون';
             var img = body.querySelector('.product-details-image');
-            if (img && it.availability === 'soldout' && !img.querySelector('.pmg-status-ribbon')) {
+            if (img && detSoldout && !img.querySelector('.pmg-status-ribbon')) {
                 img.classList.add('pmg-soldout');
                 img.style.position = 'relative';
                 img.insertAdjacentHTML('beforeend', '<span class="pmg-status-ribbon soldout">نفذ المخزون</span>');
@@ -1664,8 +1695,27 @@
         }
         if (imgBox) { imgBox.style.position = 'relative'; pmgDetPencil(imgBox, 'تغيير الصورة', openFull); }
 
-        // تعديل كامل (كل الحقول: الجملة، رأس المال، الحالة، الباقات...)
+        // تبديل سريع: نفذ المخزون / متوفر (للباقة وحدها أو للمنتج)
         var actions = body.querySelector('.product-details-actions');
+        if (actions && !actions.querySelector('.pmg-det-stock')) {
+            var isOut = row ? !!row.soldout : it.availability === 'soldout';
+            var sb = document.createElement('button');
+            sb.type = 'button';
+            sb.className = 'pmg-det-stock' + (isOut ? ' out' : '');
+            sb.innerHTML = isOut ? '<i class="fas fa-check-circle"></i> إرجاعه متوفراً' : '<i class="fas fa-ban"></i> نفذ المخزون';
+            sb.title = row ? 'لهذه الباقة فقط — باقي باقات المجموعة لا تتأثر' : 'لهذا المنتج';
+            sb.addEventListener('click', function () {
+                var name = (row || it).name || '';
+                if (row) { if (isOut) delete row.soldout; else row.soldout = true; }
+                else it.availability = isOut ? '' : 'soldout';
+                sb.disabled = true;
+                pmgSaveItemNow(ctx, (isOut ? 'إرجاع "' + name + '" متوفراً' : 'نفذ المخزون: "' + name + '"') + (row ? ' (باقة في ' + it.name + ')' : ''))
+                    .then(function () { pmgDetRerender(); }, function () { sb.disabled = false; });
+            });
+            actions.appendChild(sb);
+        }
+
+        // تعديل كامل (كل الحقول: الجملة، رأس المال، الحالة، الباقات...)
         if (actions && !actions.querySelector('.pmg-det-full')) {
             var full = document.createElement('button');
             full.type = 'button';
@@ -1776,6 +1826,7 @@
                     var hasAny = false;
                     src.subList.fields.forEach(function (f) {
                         var input = row.querySelector('[data-subfield="' + f.key + '"]');
+                        if (f.type === 'check') { if (input && input.checked) subObj[f.key] = true; return; }
                         var v = input ? input.value.trim() : '';
                         if (f.cost) {
                             if (v === '') return;

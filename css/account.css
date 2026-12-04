@@ -1982,3 +1982,5 @@ html.zm-has-bar body{padding-top:38px}
 .pmg-det-stock.out{background:#eafaf1;color:#1e8449}
 #productDetailsModal .pmg-det-stock{flex-shrink:0}
 @media (max-width:480px){ #productDetailsModal .pmg-det-stock{order:10;flex:1 1 45%} #productDetailsModal .pmg-det-full{flex:1 1 45%} #productDetailsModal .product-details-actions:has(.pmg-det-stock){flex-wrap:wrap} }
+/* التصنيف الفرعي */
+.pmg-field-hint{font-size:.72rem;color:#8a96a3;margin-top:.25rem}

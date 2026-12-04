@@ -1853,10 +1853,54 @@ function showArqamProducts(group, categoryId, titleText) {
     });
 }
 
-function renderProductsByCategory(categoryId, filter = 'all') {
+// ── التصنيفات الفرعية (مثال: داخل "خدمات الذكاء الاصطناعي": ChatGPT، Gemini...) ──
+// كل منتج له حقل subcategory اختياري. بيانات البطاقة (صورة/وصف/ترتيب) في config/subcats/{تصنيف}/{فرعي}
+window.zoodnySubcatMeta = window.zoodnySubcatMeta || {};
+function zoodnySubKey(s) { return String(s || '').trim().replace(/[.#$\[\]\/]/g, '_'); }
+function zoodnySubOf(p) { return String((p && p.subcategory) || '').trim(); }
+(function () {
+    if (typeof dbRef !== 'function') return;
+    dbRef('config/subcats').on('value', function (snap) {
+        window.zoodnySubcatMeta = snap.val() || {};
+        document.dispatchEvent(new CustomEvent('zoodny:subcats'));
+    }, function () {});
+})();
+
+function showSubcategoryProducts(categoryId, sub) {
+    currentCategory = categoryId;
+    categoriesSection.style.display = 'none';
+    productsSection.style.display = 'block';
+    productFilters.style.display = 'none';
+    categoryProductsTitle.textContent = sub;
+    renderProductsByCategory(categoryId, 'all', sub);
+    window.scrollTo({ top: productsSection.offsetTop - 80, behavior: 'smooth' });
+}
+
+function renderProductsByCategory(categoryId, filter = 'all', sub) {
     productsGrid.innerHTML = '';
     
     let filteredProducts = products.filter(product => product.category === categoryId);
+
+    // تصنيفات فرعية: داخل فرعي ← منتجاته فقط، وفي التصنيف الرئيسي ← بطاقات الفرعيات + المنتجات بدون فرعي
+    let subGroups = [];
+    if (sub) {
+        filteredProducts = filteredProducts.filter(p => zoodnySubOf(p) === sub);
+    } else if (filteredProducts.some(p => zoodnySubOf(p))) {
+        const map = {};
+        filteredProducts.forEach(p => {
+            const s = zoodnySubOf(p);
+            if (!s) return;
+            if (!map[s]) { map[s] = { name: s, items: [], first: subGroups.length }; subGroups.push(map[s]); }
+            map[s].items.push(p);
+        });
+        const meta = (window.zoodnySubcatMeta || {})[zoodnySubKey(categoryId)] || {};
+        subGroups.forEach(g => { g.meta = meta[zoodnySubKey(g.name)] || {}; });
+        subGroups.sort((a, b) => {
+            const x = typeof a.meta.order === 'number' ? a.meta.order : Infinity, y = typeof b.meta.order === 'number' ? b.meta.order : Infinity;
+            return (x - y) || (a.first - b.first);
+        });
+        filteredProducts = filteredProducts.filter(p => !zoodnySubOf(p));
+    }
     
     if (filter === 'lowest-price') {
         filteredProducts.sort((a, b) => {
@@ -1872,22 +1916,32 @@ function renderProductsByCategory(categoryId, filter = 'all') {
         });
     }
     
-    if (filteredProducts.length === 0) {
-        productsGrid.innerHTML = `
+    // زر العودة من التصنيف الفرعي
+    if (sub) {
+        const catObj = categories.find(c => c.id === categoryId);
+        const backWrap = document.createElement('div');
+        backWrap.style.gridColumn = '1 / -1';
+        backWrap.innerHTML = `<button class="back-to-games" id="backToSubcatsBtn"><i class="fas fa-arrow-right"></i> العودة إلى ${catObj ? catObj.name : 'التصنيف'}</button>`;
+        productsGrid.appendChild(backWrap);
+        backWrap.querySelector('#backToSubcatsBtn').addEventListener('click', () => showCategoryProducts(categoryId));
+    }
+
+    if (filteredProducts.length === 0 && !subGroups.length) {
+        productsGrid.insertAdjacentHTML('beforeend', `
                     <div style="grid-column: 1 / -1; text-align: center; padding: 3rem; color: var(--gray);">
                         <i class="fas fa-box-open" style="font-size: 3rem; margin-bottom: 1rem;"></i>
                         <h3 style="margin-bottom: 1rem;">لا توجد منتجات في هذا التصنيف</h3>
                         <p>سيتم إضافة منتجات قريباً</p>
                     </div>
-                `;
+                `);
         return;
     }
     
     // -- حقن شريط البحث في أعلى الشبكة --
-    injectCardSearchBar(productsGrid, filteredProducts, function(query) {
+    injectCardSearchBar(productsGrid, filteredProducts.concat(subGroups.map(g => ({ name: g.name }))), function(query) {
         const q = query.trim().toLowerCase();
-        document.querySelectorAll('#productsGrid .product-card').forEach(card => {
-            const title = card.querySelector('.product-title')?.textContent.toLowerCase() || '';
+        document.querySelectorAll('#productsGrid .product-card, #productsGrid .category-card[data-subcat]').forEach(card => {
+            const title = (card.querySelector('.product-title') || card.querySelector('.category-title'))?.textContent.toLowerCase() || '';
             card.style.display = (!q || title.includes(q)) ? '' : 'none';
         });
         const visible = Array.from(document.querySelectorAll('#productsGrid .product-card')).filter(c => c.style.display !== 'none').length;
@@ -1903,6 +1957,31 @@ function renderProductsByCategory(categoryId, filter = 'all') {
         } else if (noRes) noRes.remove();
     });
     
+    // بطاقات التصنيفات الفرعية
+    subGroups.forEach((g, idx) => {
+        const card = document.createElement('a');
+        card.className = 'category-card';
+        card.href = '#';
+        card.dataset.subcat = g.name;
+        card.dataset.subcatCat = categoryId;
+        card.setAttribute('data-aos', 'fade-up');
+        card.setAttribute('data-aos-delay', String((idx % 4) * 80));
+        const img = (g.meta.image && (window.zoodnyImagePath ? window.zoodnyImagePath(g.meta.image) : g.meta.image)) || (g.items.find(p => p.image) || {}).image || 'images/placeholder.svg';
+        const desc = g.meta.desc || g.items.slice(0, 3).map(p => String(p.name).replace(g.name, '').replace(/^[\s\-–—:]+/, '') || p.name).join(' · ') + (g.items.length > 3 ? ' ...' : '');
+        card.innerHTML = `
+                    <div class="category-img-container">
+                        <img src="${img}" class="category-img" alt="${g.name}" loading="lazy" onerror="this.onerror=null;this.src='images/placeholder.svg'">
+                    </div>
+                    <div class="category-info">
+                        <h3 class="category-title">${g.name}</h3>
+                        <p class="category-description">${desc}</p>
+                        <p class="category-count">${g.items.length} منتج</p>
+                        <button class="category-btn"><i class="fas fa-layer-group"></i> عرض المنتجات</button>
+                    </div>`;
+        card.addEventListener('click', (e) => { e.preventDefault(); showSubcategoryProducts(categoryId, g.name); });
+        productsGrid.appendChild(card);
+    });
+
     filteredProducts.forEach(product => {
         const productCard = document.createElement('div');
         productCard.className = 'product-card';

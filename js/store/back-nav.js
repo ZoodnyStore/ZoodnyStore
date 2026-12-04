@@ -15,7 +15,7 @@
     var VIEWS = ['showCategoryProducts', 'renderProductsByCategory', 'renderPlatforms', 'showPlatformProducts', 'renderProductsByPlatform',
         'renderGameGroups', 'showGameTypes', 'renderPaymentGroups', 'showPaymentSuperGroup', 'showPaymentProducts',
         'renderTvGroups', 'showTvProducts', 'renderDesignGroups', 'showDesignProducts', 'renderAppGroups', 'showAppProducts',
-        'renderPremiumGroups', 'showPremiumProducts', 'renderVpnGroups', 'showVpnProducts', 'renderArqamGroups', 'showArqamProducts'];
+        'renderPremiumGroups', 'showPremiumProducts', 'renderVpnGroups', 'showVpnProducts', 'renderArqamGroups', 'showArqamProducts', 'showSubcategoryProducts'];
 
     var stack = [{ home: true, keys: ['home'], y: 0 }];
     var cur = 0, depth = 0, replaying = false, skipPop = 0, nested = null;

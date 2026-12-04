@@ -73,6 +73,8 @@
             fields: [
                 { key: 'name', label: 'اسم المنتج', type: 'text', required: true },
                 { key: 'category', label: 'التصنيف (Category)', type: 'category', required: true },
+                { key: 'subcategory', label: '<i class="fas fa-layer-group"></i> التصنيف الفرعي — اختياري (مثال: ChatGPT أو Gemini داخل خدمات الذكاء الاصطناعي)', type: 'subcat',
+                  hideFor: ['social-media', 'games', 'app', 'rased', 'اشتراكات التلفاز', 'برامج التصميم', 'ارقام للتطبيقات', 'arqam'] },
                 { key: 'price', label: 'سعر المفرق ($)', type: 'number', hideFor: ['social-media'] },
                 { key: 'wholesalePrice', label: 'سعر الجملة ($) — اختياري', type: 'number', hideFor: ['social-media'], wholesaleOf: 'price' },
                 { key: 'cost', label: PMG_COST_LBL('سعر رأس المال ($)'), type: 'number', hideFor: ['social-media'], cost: true },
@@ -533,6 +535,16 @@
                         return '<option value="' + pmgEsc(o[0]) + '"' + (String(o[0]) === String(val) ? ' selected' : '') + '>' + pmgEsc(o[1]) + '</option>';
                     }).join('') + '</select></div>';
             }
+            if (f.type === 'subcat') {
+                var seenS = {}, optsS = [];
+                products.forEach(function (p) {
+                    var sv = String(p.subcategory || '').trim();
+                    if (sv && !seenS[sv]) { seenS[sv] = true; optsS.push('<option value="' + pmgEsc(sv) + '"></option>'); }
+                });
+                return open + '<input type="text" list="pmgSubcatList" data-field="' + f.key + '" value="' + pmgEsc(val) + '" placeholder="اتركه فارغاً إن لم يكن له تصنيف فرعي">' +
+                    '<datalist id="pmgSubcatList">' + optsS.join('') + '</datalist>' +
+                    '<div class="pmg-field-hint">المنتجات بنفس الاسم تُجمع في بطاقة واحدة داخل التصنيف.</div></div>';
+            }
             if (f.type === 'category') {
                 return open + '<input type="text" list="pmgCategoryList" data-field="' + f.key + '" value="' + pmgEsc(val) + '" placeholder="اختر من القائمة أو اكتب تصنيفاً">' +
                     pmgCategoryDatalist(src) + '</div>';
@@ -662,7 +674,7 @@
     function pmgTrackViews() {
         ['showCategoryProducts', 'renderProductsByCategory', 'showPlatformProducts', 'showGameTypes', 'showVpnProducts',
          'showPaymentSuperGroup', 'showPaymentProducts', 'showTvProducts', 'showDesignProducts', 'showAppProducts',
-         'showPremiumProducts', 'showArqamProducts'].forEach(function (name) {
+         'showPremiumProducts', 'showArqamProducts', 'showSubcategoryProducts'].forEach(function (name) {
             var orig = window[name];
             if (typeof orig !== 'function') return;
             window[name] = function () {
@@ -942,9 +954,16 @@
             add: function (a) {
                 if (a[0] === 'rased') return null;   // أسعار الرصيد ثابتة في الكود
                 if (a[0] === 'app') return { src: 'appsData', preset: { category: 'app' } };
-                return { src: 'products', preset: { category: a[0] } };
+                return { src: 'products', preset: a[2] ? { category: a[0], subcategory: a[2] } : { category: a[0] } };
             },
-            refresh: function (a) { renderProductsByCategory(a[0], a[1]); }
+            refresh: function (a) { renderProductsByCategory(a[0], a[1], a[2]); }
+        },
+        showSubcategoryProducts: {
+            add: function (a) { return { src: 'products', preset: { category: a[0], subcategory: a[1] } }; },
+            refresh: function (a) {
+                var still = products.some(function (p) { return p.category === a[0] && String(p.subcategory || '').trim() === a[1]; });
+                if (still) showSubcategoryProducts(a[0], a[1]); else showCategoryProducts(a[0]);
+            }
         },
         renderProductsByPlatform: {
             add: function (a) { return { src: 'products', preset: { category: 'social-media', platform: a[0] } }; },
@@ -1177,6 +1196,87 @@
     }
 
     function pmgOpenFromPencil(card) { pmgOpenEdit(card.dataset.pmgSrc, card.dataset.pmgId, card.dataset.pmgRow); }
+
+    // ── بطاقة تصنيف فرعي: قلم لتعديل صورتها ووصفها وترتيبها (config/subcats) ──
+    function pmgDecorateSubcatCards() {
+        var admin = pmgIsAdminUser();
+        Array.prototype.forEach.call(document.querySelectorAll('#productsGrid [data-subcat]'), function (card) {
+            var b = card.querySelector(':scope > .pmg-edit-pencil');
+            if (!admin) { if (b) b.parentNode.removeChild(b); return; }
+            if (b) return;
+            b = document.createElement('span');
+            b.className = 'pmg-edit-pencil pmg-subcat-pencil';
+            b.setAttribute('role', 'button');
+            b.title = 'تعديل بطاقة التصنيف الفرعي';
+            b.innerHTML = '<i class="fas fa-pen"></i>';
+            card.style.position = 'relative';
+            card.appendChild(b);
+        });
+    }
+    function pmgOpenSubcatEditor(card) {
+        var cat = card.dataset.subcatCat, sub = card.dataset.subcat;
+        var catK = window.zoodnySubKey ? window.zoodnySubKey(cat) : cat, subK = window.zoodnySubKey ? window.zoodnySubKey(sub) : sub;
+        var meta = ((window.zoodnySubcatMeta || {})[catK] || {})[subK] || {};
+        var ov = document.getElementById('pmgSubcatOv');
+        if (!ov) {
+            ov = document.createElement('div');
+            ov.id = 'pmgSubcatOv';
+            ov.className = 'adm-user-ov';
+            ov.style.zIndex = '4300';
+            ov.innerHTML = '<div class="adm-pw-modal" role="dialog" aria-modal="true" style="max-width:480px">' +
+                '<div class="adm-user-head"><div class="adm-user-title"><i class="fas fa-layer-group"></i> <span id="scTitle"></span></div>' +
+                '<button class="adm-user-close" id="scClose" aria-label="إغلاق"><i class="fas fa-times"></i></button></div>' +
+                '<div class="adm-pw-body">' +
+                    '<div class="pmg-field"><label>صورة البطاقة</label><div class="pmg-img-row"><div class="pmg-img-prev" id="scPrev"><i class="fas fa-image"></i></div>' +
+                        '<div class="pmg-img-ctl"><div class="pmg-img-btns"><label class="pmg-upload-btn"><i class="fas fa-cloud-upload-alt"></i> رفع صورة<input type="file" accept="image/*" id="scFile" hidden></label>' +
+                        '<button type="button" class="pmg-img-clear" id="scClear"><i class="fas fa-times"></i> إزالة</button></div>' +
+                        '<input type="text" id="scImage" placeholder="أو اسم/رابط الصورة — فارغ: صورة أول منتج"><div class="pmg-img-status" id="scSt"></div></div></div></div>' +
+                    '<div class="pmg-field"><label>الوصف تحت الاسم (اختياري)</label><input type="text" id="scDesc" maxlength="80" placeholder="فارغ: أسماء أول المنتجات"></div>' +
+                    '<div class="pmg-field"><label>ترتيب الظهور (اختياري — الأصغر أولاً)</label><input type="text" id="scOrder" inputmode="numeric" dir="ltr" placeholder="مثال: 1"></div>' +
+                    '<div class="pmg-sync-note"><i class="fas fa-info-circle"></i> لتغيير اسم التصنيف الفرعي أو نقل منتج إليه: عدّل حقل "التصنيف الفرعي" في نموذج المنتج.</div>' +
+                    '<button type="button" class="pmg-save-btn" id="scSave"><i class="fas fa-save"></i> حفظ</button>' +
+                '</div></div>';
+            document.body.appendChild(ov);
+            $('scClose').onclick = function () { ov.classList.remove('on'); };
+            ov.addEventListener('click', function (e) { if (e.target === ov) ov.classList.remove('on'); });
+            $('scImage').addEventListener('input', function () { pmgSetPrevIn('scPrev', this.value.trim()); });
+            $('scClear').onclick = function () { $('scImage').value = ''; pmgSetPrevIn('scPrev', ''); };
+            $('scFile').addEventListener('change', function () {
+                var f = this.files && this.files[0], inp = this;
+                if (!f) return;
+                $('scSt').textContent = 'جاري الرفع...';
+                pmgUploadImage(f, 'subcat', false).then(function (r) { $('scImage').value = r.url; pmgSetPrevIn('scPrev', r.url); $('scSt').textContent = '✓ اضغط حفظ'; })
+                    .catch(function (err) { $('scSt').textContent = 'تعذر الرفع: ' + (err && err.message ? err.message : err); })
+                    .then(function () { inp.value = ''; });
+            });
+        }
+        $('scTitle').textContent = 'بطاقة: ' + sub;
+        $('scImage').value = meta.image || '';
+        $('scDesc').value = meta.desc || '';
+        $('scOrder').value = typeof meta.order === 'number' ? meta.order : '';
+        pmgSetPrevIn('scPrev', meta.image || '');
+        $('scSt').textContent = '';
+        $('scSave').onclick = function () {
+            var o = {}, img = $('scImage').value.trim(), desc = $('scDesc').value.trim(), ord = pmgToNumber($('scOrder').value.trim());
+            if (img) o.image = window.zoodnyImagePath ? window.zoodnyImagePath(img) : img;
+            if (desc) o.desc = desc;
+            if (typeof ord === 'number') o.order = ord;
+            var ref = dbRef('config/subcats/' + catK + '/' + subK);
+            (Object.keys(o).length ? ref.set(o) : ref.remove()).then(function () {
+                showToast('تم حفظ بطاقة التصنيف الفرعي', 'success');
+                pmgLog('تعديل بطاقة التصنيف الفرعي "' + sub + '" (' + cat + ')');
+                ov.classList.remove('on');
+            }).catch(function (err) { alert('فشل الحفظ: ' + (err && err.message ? err.message : err)); });
+        };
+        ov.classList.add('on');
+    }
+    function pmgSetPrevIn(id, val) {
+        var box = $(id); if (!box) return;
+        box.innerHTML = '';
+        var src = val && window.zoodnyImagePath ? window.zoodnyImagePath(val) : val;
+        if (!src) { box.innerHTML = '<i class="fas fa-image"></i>'; return; }
+        var im = new Image(); im.onerror = function () { box.innerHTML = '<i class="fas fa-image"></i>'; }; im.src = src; box.appendChild(im);
+    }
     function pmgOpenEdit(src, id, row) {
         if (!pmgFindItem(src, id)) { showToast('تعذر العثور على هذا المنتج في قائمة الإدارة', 'error'); return; }
         pmgOpenForm(src, id);
@@ -1210,6 +1310,8 @@
             }
             e.preventDefault(); e.stopPropagation();
             if (!pmgIsAdminUser()) return;
+            var sc = btn.closest('[data-subcat]');
+            if (sc) { pmgOpenSubcatEditor(sc); return; }
             var card = btn.closest('[data-pmg-src]');
             if (card) pmgOpenFromPencil(card);
         }, true);
@@ -1219,7 +1321,8 @@
             }
         });
         var timer = null;
-        function schedule() { clearTimeout(timer); timer = setTimeout(pmgDecorateEditPencils, 60); }
+        function schedule() { clearTimeout(timer); timer = setTimeout(function () { pmgDecorateEditPencils(); pmgDecorateSubcatCards(); }, 60); }
+        document.addEventListener('zoodny:subcats', function () { try { pmgSoftRefreshCurrentView(); } catch (e) {} });
         ['productsGrid', 'categoriesGrid'].forEach(function (id) {
             var el = document.getElementById(id);
             if (el && window.MutationObserver) new MutationObserver(schedule).observe(el, { childList: true });

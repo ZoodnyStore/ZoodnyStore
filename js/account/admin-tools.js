@@ -181,7 +181,7 @@
         (ZA.orders() || []).forEach(function (o) {
             itemsOf(o).forEach(function (x) {
                 rows.push([o.orderId || o._key, o.date || fmtTs(o.ts), ST[o.status] || o.status || 'جديد', o.name, x.productName || x.name, x.category,
-                    x.gameValue || x.appValue || x.creditValue || x.customQuantity || '', x.playerId || x.phoneNumber || x.socialLink || x.premiumInput || x.reqValue || '',
+                    x.gameValue || x.appValue || x.creditValue || x.customQuantity || '', x.playerId || x.phoneNumber || x.socialLink || x.smValue || x.premiumInput || x.reqValue || '',
                     x.quantity || 1, num(x.price).toFixed(2), num(x.totalItem !== undefined ? x.totalItem : num(x.price) * (num(x.quantity) || 1)).toFixed(2)]);
             });
         });

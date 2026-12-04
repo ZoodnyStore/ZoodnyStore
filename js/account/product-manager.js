@@ -79,11 +79,24 @@
                 // ── حقول خاصة بخدمات السوشال ميديا (السعر الفعلي = سعر الألف) ──
                 { key: 'platform', label: 'المنصة', type: 'select', showFor: ['social-media'],
                   options: function () { return platforms.map(function (p) { return [p.id, p.name]; }); } },
-                { key: 'basePrice', label: 'سعر الألف بالمفرق ($)', type: 'number', showFor: ['social-media'] },
-                { key: 'wholesaleBasePrice', label: 'سعر الألف بالجملة ($) — اختياري', type: 'number', showFor: ['social-media'], wholesaleOf: 'basePrice' },
-                { key: 'costBase', label: PMG_COST_LBL('رأس مال الألف ($)'), type: 'number', showFor: ['social-media'], cost: true },
-                { key: 'minQuantity', label: 'الحد الأدنى للكمية', type: 'number', showFor: ['social-media'] },
-                { key: 'maxQuantity', label: 'الحد الأقصى للكمية', type: 'number', showFor: ['social-media'] },
+                { key: 'basePrice', label: 'سعر الألف بالمفرق ($)', type: 'number', showFor: ['social-media'], hideIfVal: 'smQty=no' },
+                { key: 'wholesaleBasePrice', label: 'سعر الألف بالجملة ($) — اختياري', type: 'number', showFor: ['social-media'], wholesaleOf: 'basePrice', hideIfVal: 'smQty=no' },
+                { key: 'costBase', label: PMG_COST_LBL('رأس مال الألف ($)'), type: 'number', showFor: ['social-media'], cost: true, hideIfVal: 'smQty=no' },
+                // ── ماذا تطلب الخدمة من الزبون (بدل الكمية والرابط الثابتين) ──
+                { key: 'smQty', label: '<i class="fas fa-sort-amount-up"></i> هل يُدخل الزبون كمية؟', type: 'select', showFor: ['social-media'],
+                  options: function () { return [['', 'نعم — يُدخل الكمية والسعر حسب سعر الألف'], ['no', 'لا — باقة بسعر ثابت (بدون كمية)']]; } },
+                { key: 'fixedPrice', label: 'سعر الباقة الثابت ($)', type: 'number', showFor: ['social-media'], showIfVal: 'smQty=no' },
+                { key: 'wholesaleFixedPrice', label: 'سعر الباقة بالجملة ($) — اختياري', type: 'number', showFor: ['social-media'], showIfVal: 'smQty=no', wholesaleOf: 'fixedPrice' },
+                { key: 'fixedCost', label: PMG_COST_LBL('رأس مال الباقة ($)'), type: 'number', showFor: ['social-media'], showIfVal: 'smQty=no', cost: true },
+                { key: 'minQuantity', label: 'الحد الأدنى للكمية', type: 'number', showFor: ['social-media'], hideIfVal: 'smQty=no' },
+                { key: 'maxQuantity', label: 'الحد الأقصى للكمية', type: 'number', showFor: ['social-media'], hideIfVal: 'smQty=no' },
+                { key: 'smInput', label: '<i class="fas fa-keyboard"></i> ماذا يُطلب من الزبون؟', type: 'select', showFor: ['social-media'],
+                  options: function () { return [['', 'رابط الحساب أو المنشور (حسب المنصة)'], ['custom', 'معلومة أخرى أحددها أنا'], ['none', 'لا شيء — لا يحتاج معلومة']]; } },
+                { key: 'smInputType', label: 'نوع المعلومة', type: 'select', showFor: ['social-media'], showIfVal: 'smInput=custom',
+                  options: function () { return [['text', 'نص (مثل اسم المستخدم)'], ['link', 'رابط'], ['email', 'بريد إلكتروني'], ['phone', 'رقم هاتف'], ['number', 'رقم / معرّف']]; } },
+                { key: 'smInputLabel', label: 'ماذا تطلب؟ (مثال: اسم المستخدم في إنستغرام بدون @)', type: 'text', showFor: ['social-media'], showIfVal: 'smInput=custom' },
+                { key: 'smInputPlaceholder', label: 'مثال داخل الحقل — اختياري', type: 'text', showFor: ['social-media'], showIfVal: 'smInput=custom' },
+                { key: 'smInputHelp', label: 'ملاحظة للزبون — اختياري (مثال: يجب أن يكون الحساب عاماً)', type: 'text', showFor: ['social-media'], showIfVal: 'smInput=custom' },
                 // ── حقل خاص ببرامج التصميم ──
                 { key: 'inputLabel', label: 'نص حقل الإدخال (مثل: الإيميل)', type: 'text', showFor: ['برامج التصميم'] },
                 { key: 'description', label: 'الوصف', type: 'textarea' },
@@ -459,7 +472,11 @@
         var wrap = $('pmgFieldsWrap');
         var catEl = wrap.querySelector('[data-field="category"]');
         var cat = catEl ? catEl.value.trim() : '';
-        Array.prototype.forEach.call(wrap.querySelectorAll('.pmg-field[data-show-for], .pmg-field[data-hide-for], .pmg-field[data-show-if-field]'), function (box) {
+        function valIs(spec) {   // "حقل=قيمة"
+            var i = spec.indexOf('='), dep = wrap.querySelector('[data-field="' + spec.slice(0, i) + '"]');
+            return !!dep && String(dep.value || '') === spec.slice(i + 1);
+        }
+        Array.prototype.forEach.call(wrap.querySelectorAll('.pmg-field[data-show-for], .pmg-field[data-hide-for], .pmg-field[data-show-if-field], .pmg-field[data-show-if-val], .pmg-field[data-hide-if-val]'), function (box) {
             var show = true;
             if (box.dataset.showFor) show = box.dataset.showFor.split('|').indexOf(cat) !== -1;
             if (box.dataset.hideFor && box.dataset.hideFor.split('|').indexOf(cat) !== -1) show = false;
@@ -468,6 +485,8 @@
                 var dep = wrap.querySelector('[data-field="' + box.dataset.showIfField + '"]');
                 if (!dep || !String(dep.value || '').trim()) show = false;
             }
+            if (box.dataset.showIfVal && !valIs(box.dataset.showIfVal)) show = false;
+            if (box.dataset.hideIfVal && valIs(box.dataset.hideIfVal)) show = false;
             box.style.display = show ? '' : 'none';
         });
     }
@@ -497,7 +516,9 @@
             if (f.cost) val = typeof costEntry[f.key] === 'number' ? costEntry[f.key] : '';
             var cond = (f.showFor ? ' data-show-for="' + pmgEsc(f.showFor.join('|')) + '"' : '') +
                        (f.hideFor ? ' data-hide-for="' + pmgEsc(f.hideFor.join('|')) + '"' : '') +
-                       (f.showIfField ? ' data-show-if-field="' + pmgEsc(f.showIfField) + '"' : '');
+                       (f.showIfField ? ' data-show-if-field="' + pmgEsc(f.showIfField) + '"' : '') +
+                       (f.showIfVal ? ' data-show-if-val="' + pmgEsc(f.showIfVal) + '"' : '') +
+                       (f.hideIfVal ? ' data-hide-if-val="' + pmgEsc(f.hideIfVal) + '"' : '');
             var open = '<div class="pmg-field' + (f.cost ? ' pmg-cost-field' : '') + '"' + cond + '><label>' + f.label + '</label>';
             if (f.type === 'textarea') {
                 return open + '<textarea data-field="' + f.key + '">' + pmgEsc(val) + '</textarea></div>';
@@ -524,6 +545,7 @@
         pmgWireImageField();
         var catInput = $('pmgFieldsWrap').querySelector('[data-field="category"]');
         if (catInput) catInput.addEventListener('input', pmgApplyFieldVisibility);
+        Array.prototype.forEach.call($('pmgFieldsWrap').querySelectorAll('select[data-field]'), function (sel) { sel.addEventListener('change', pmgApplyFieldVisibility); });
         var reqSel = $('pmgFieldsWrap').querySelector('[data-field="reqType"]');
         if (reqSel) reqSel.addEventListener('change', function () {
             pmgApplyFieldVisibility();
@@ -1266,7 +1288,7 @@
     }
 
     // ── تحذير الخسارة: يقارن سعر البيع (مفرق وجملة) برأس المال في النموذج المفتوح ──
-    var PMG_PRICE_TRIPLES = [['price', 'wholesalePrice', 'cost'], ['basePrice', 'wholesaleBasePrice', 'costBase'], ['unitPrice', 'wholesaleUnitPrice', 'unitCost']];
+    var PMG_PRICE_TRIPLES = [['price', 'wholesalePrice', 'cost'], ['basePrice', 'wholesaleBasePrice', 'costBase'], ['unitPrice', 'wholesaleUnitPrice', 'unitCost'], ['fixedPrice', 'wholesaleFixedPrice', 'fixedCost']];
     function pmgNumIn(el) { if (!el || !pmgFieldIsVisible(el)) return null; var v = pmgToNumber(String(el.value).trim()); return typeof v === 'number' ? v : null; }
     function pmgLossList() {
         var out = [], wrap = $('pmgFieldsWrap');
@@ -1496,7 +1518,9 @@
         if (ctx.row) return { obj: ctx.row, key: 'price', fmt: function (v) { return v ? v + '$' : 'تواصل معنا'; } };
         var it = ctx.item;
         if (ctx.src === 'products') {
-            if (it.category === 'social-media') return { obj: it, key: 'basePrice', fmt: function (v) { return v + '$ لـ 1k'; } };
+            if (it.category === 'social-media') return it.smQty === 'no'
+                ? { obj: it, key: 'fixedPrice', fmt: function (v) { return v + '$'; } }
+                : { obj: it, key: 'basePrice', fmt: function (v) { return v + '$ لـ 1k'; } };
             if (it.category === 'rased') return null;   // أسعار الرصيد ثابتة في الكود
             return { obj: it, key: 'price', fmt: function (v) { return v > 0 ? v + '$' : 'قريباً'; } };
         }

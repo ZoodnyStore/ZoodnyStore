@@ -123,6 +123,10 @@
             return c === null ? null : c * num(item.appValue || 0) * qty;
         }
         if (cat === 'social-media') {
+            if (!num(item.customQuantity)) {   // باقة بسعر ثابت
+                c = sameCost(byName(entries('products'), name), 'fixedCost');
+                return c === null ? null : c * qty;
+            }
             c = sameCost(byName(entries('products'), name), 'costBase');
             return c === null ? null : c * num(item.customQuantity || 0) / 1000;
         }

@@ -12,9 +12,31 @@ function pmgTagCard(card, src, id, row) {
     if (row !== undefined && row !== null) card.dataset.pmgRow = String(row);
 }
 
+// إعدادات خدمة السوشال ميديا (يحددها المدير في نموذج المنتج):
+//   smQty: '' (يطلب كمية × سعر الألف) | 'no' (باقة بسعر ثابت fixedPrice)
+//   smInput: '' (رابط الحساب حسب المنصة) | 'custom' (معلومة يحددها المدير) | 'none' (لا شيء)
+function zoodnySocialCfg(p) {
+    p = p || {};
+    return {
+        fixed: p.smQty === 'no',
+        fixedPrice: Number(p.fixedPrice) || 0,
+        input: p.smInput === 'custom' || p.smInput === 'none' ? p.smInput : '',
+        type: p.smInputType || 'text',
+        label: p.smInputLabel || '',
+        placeholder: p.smInputPlaceholder || '',
+        help: p.smInputHelp || ''
+    };
+}
+function zoodnySocialPriceText(p) {
+    var c = zoodnySocialCfg(p);
+    if (c.fixed) return c.fixedPrice > 0 ? c.fixedPrice + '$' : 'قريباً';
+    return (p.basePrice || p.price) + '$ لـ 1k';
+}
+
 function calculateSocialMediaPrice(productId, quantity) {
     const product = products.find(p => p.id === productId);
     if (!product || product.category !== 'social-media') return 0;
+    if (product.smQty === 'no') return Math.round((Number(product.fixedPrice) || 0) * 100) / 100;   // باقة بسعر ثابت
     
     const basePrice = product.basePrice || product.price || 0;
     const price = (quantity / 1000) * basePrice;
@@ -1892,7 +1914,7 @@ function renderProductsByCategory(categoryId, filter = 'all') {
         
         let priceDisplay = '';
         if (product.category === 'social-media') {
-            priceDisplay = `${product.basePrice || product.price}$ لـ 1k`;
+            priceDisplay = zoodnySocialPriceText(product);
         } else if (product.category === 'rased' || product.category === 'games' || product.category === 'app') {
             priceDisplay = 'اختر الكمية';
         } else {
@@ -2092,7 +2114,7 @@ function renderProductsByPlatform(platformId, filter = 'all') {
         productCard.setAttribute('data-aos', 'fade-up');
 
         const imageUrl = product.image || "images/placeholder.svg";
-        const priceDisplay = `${product.basePrice || product.price}$ لـ 1k`;
+        const priceDisplay = zoodnySocialPriceText(product);
 
         productCard.innerHTML = `
                     <div class="product-img-container">

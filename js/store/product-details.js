@@ -81,7 +81,7 @@ function showProductDetails(productId) {
     let categoryName = category?.name || 'غير مصنف';
     
     if (product.category === 'social-media') {
-        priceDisplay = `${product.basePrice || product.price}$ لـ 1k`;
+        priceDisplay = zoodnySocialPriceText(product);
     } else if (product.category === 'rased' || product.category === 'games' || product.category === 'app') {
         priceDisplay = 'اختر الكمية';
     } else {
@@ -97,9 +97,9 @@ function showProductDetails(productId) {
     
     let featuresHtml = '';
     if (product.category === 'social-media') {
-        featuresHtml = `
+        featuresHtml = (zoodnySocialCfg(product).fixed ? '' : `
                     <li><i class="fas fa-check-circle"></i> الحد الأدنى: ${product.minQuantity || 300}</li>
-                    <li><i class="fas fa-check-circle"></i> الحد الأقصى: ${(product.maxQuantity || 1000000).toLocaleString()}</li>
+                    <li><i class="fas fa-check-circle"></i> الحد الأقصى: ${(product.maxQuantity || 1000000).toLocaleString()}</li>`) + `
                     <li><i class="fas fa-check-circle"></i> غيـــر مكفوووول</li>
                     <li><i class="fas fa-check-circle"></i> يستغرق الوصول من 5 الى 15 دقيقة</li>
                 `;
@@ -136,7 +136,7 @@ function showProductDetails(productId) {
     productDetailsBody.innerHTML = pdMarkup({
         image: imageUrl, name: product.name,
         category: categoryName + (badgeText ? ' · ' + badgeText : ''),
-        price: priceDisplay, priceLabel: product.category === 'social-media' ? 'السعر لكل 1000' : 'السعر',
+        price: priceDisplay, priceLabel: product.category === 'social-media' && !zoodnySocialCfg(product).fixed ? 'السعر لكل 1000' : 'السعر',
         description: product.description, features: featuresHtml,
         orderAttrs: 'data-id="' + product.id + '"'
     });

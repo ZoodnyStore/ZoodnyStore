@@ -511,7 +511,8 @@ function restoreBottomNav() {
             if (i.category === 'games')             { obj.playerId = i.playerId||''; obj.gameValue = i.gameDisplay||i.gameValue||''; }
             if (i.category === 'app')               { obj.playerId = i.playerId||''; obj.appValue  = i.appValue||''; }
             if (i.category === 'rased')             { obj.phoneNumber = i.phoneNumber||''; obj.creditValue = i.creditValue||''; }
-            if (i.category === 'social-media')      { obj.customQuantity = i.customQuantity||300; obj.socialLink = i.socialLink||''; }
+            if (i.category === 'social-media')      { if (i.customQuantity) obj.customQuantity = i.customQuantity; if (i.socialLink) obj.socialLink = i.socialLink; }
+            if (i.smValue) { obj.smType = i.smType || 'text'; obj.smLabel = i.smLabel || 'المعلومة'; obj.smValue = i.smValue; }
             if (i.category === 'تفعيلات بريميوم') { obj.premiumInput = i.premiumInput||''; }
             if (i.reqValue) { obj.reqType = i.reqType || 'text'; obj.reqLabel = i.reqLabel || 'المعلومة المطلوبة'; obj.reqValue = i.reqValue; }
             items[key] = obj;

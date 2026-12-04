@@ -116,7 +116,6 @@
         if (cat === 'social-media') {
             _svcType = 'social';
             var linkCfg = getSocialLinkConfig(product);
-            subEl.textContent = 'أدخل الرابط والكمية المطلوبة';
             _buildSvcSteps3(fields, linkCfg, product, priceBox, confirmBtn, step1, step2, step3);
         } else if (cat === 'app') {
             _svcType = 'app';
@@ -174,75 +173,119 @@
     }
 
     // ── SOCIAL MEDIA builder ─────────────────────────────────────────
+    // الحقول حسب إعدادات المنتج (zoodnySocialCfg في catalog.js):
+    //   الكمية: مطلوبة (سعر الألف) أو باقة بسعر ثابت — المعلومة: رابط الحساب / معلومة مخصصة / لا شيء
+    var SM_ICONS = { link: 'fa-link', text: 'fa-font', email: 'fa-envelope', phone: 'fa-phone', number: 'fa-hashtag' };
+    function smValidate(type, v) {
+        v = String(v || '').trim();
+        if (!v) return 'empty';
+        if (type === 'link') return /^(https?:\/\/)?[^\s.]+\.[^\s]{2,}/i.test(v) ? '' : 'يرجى إدخال رابط صحيح';
+        if (type === 'email') return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? '' : 'يرجى إدخال بريد إلكتروني صحيح';
+        if (type === 'phone') return /^\+?[\d\s\-]{7,16}$/.test(v.replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })) ? '' : 'يرجى إدخال رقم هاتف صحيح';
+        if (type === 'number') return /^[\d٠-٩]+$/.test(v) ? '' : 'يرجى إدخال أرقام فقط';
+        return '';
+    }
     function _buildSvcSteps3(container, linkCfg, product, priceBox, confirmBtn, s1, s2, s3) {
+        var cfg   = typeof zoodnySocialCfg === 'function' ? zoodnySocialCfg(product) : { fixed: false, input: '' };
+        var needQty = !cfg.fixed;
         var minQ = product.minQuantity || 300;
         var maxQ = product.maxQuantity || 1000000;
         var ppt  = product.basePrice || 0;
 
-        container.innerHTML =
-            // Link field
-            '<div class="svc-input-group" id="svcLinkGrp">'
-            + '<div class="svc-input-label"><i class="fas fa-link"></i> ' + linkCfg.label + ' <span class="req">*</span></div>'
-            + '<input type="url" class="svc-input" id="svcLinkInput" placeholder="' + linkCfg.placeholder + '" autocomplete="off" dir="ltr">'
-            + '<div class="svc-input-help"><i class="fas fa-info-circle"></i> ' + linkCfg.help + '</div>'
-            + '</div>'
-            // Quantity field
-            + '<div class="svc-input-group" id="svcQtyGrp">'
-            + '<div class="svc-input-label"><i class="fas fa-sort-amount-up"></i> الكمية المطلوبة <span class="req">*</span></div>'
-            + '<input type="number" class="svc-input" id="svcQtyInput" placeholder="مثال: 1000" min="' + minQ + '" max="' + maxQ + '" step="1">'
-            + '<div class="svc-qty-range"><span>الحد الأدنى: ' + minQ.toLocaleString() + '</span><span>الحد الأقصى: ' + maxQ.toLocaleString() + '</span></div>'
-            + '</div>';
+        // المعلومة المطلوبة من الزبون
+        var inp = null;
+        if (cfg.input === '') inp = { type: 'link', label: linkCfg.label, placeholder: linkCfg.placeholder, help: linkCfg.help, social: true };
+        else if (cfg.input === 'custom') inp = { type: cfg.type, label: cfg.label || 'المعلومة المطلوبة', placeholder: cfg.placeholder || '', help: cfg.help || '' };
+
+        var sub = document.getElementById('svcHeaderSub');
+        if (sub) sub.textContent = inp && needQty ? 'أدخل ' + (inp.social ? 'الرابط' : 'المعلومة') + ' والكمية المطلوبة'
+                                 : inp ? 'أدخل ' + inp.label : needQty ? 'أدخل الكمية المطلوبة' : 'تأكيد الطلب';
+        s1.innerHTML = '<i class="fas ' + (inp ? SM_ICONS[inp.type] || 'fa-pen' : 'fa-check') + '"></i> ' + (inp ? (inp.social ? 'الرابط' : 'المعلومة') : 'جاهز');
+        s2.innerHTML = '<i class="fas ' + (needQty ? 'fa-sort-amount-up' : 'fa-tag') + '"></i> ' + (needQty ? 'الكمية' : 'السعر');
+        s3.innerHTML = '<i class="fas fa-check"></i> تأكيد';
+
+        var html = '';
+        if (inp) {
+            var itype = inp.type === 'email' ? 'email' : inp.type === 'phone' ? 'tel' : inp.type === 'link' ? 'url' : 'text';
+            var imode = inp.type === 'number' || inp.type === 'phone' ? ' inputmode="numeric"' : '';
+            var dir = inp.type === 'text' ? 'auto' : 'ltr';
+            html += '<div class="svc-input-group" id="svcLinkGrp">'
+                + '<div class="svc-input-label"><i class="fas ' + (SM_ICONS[inp.type] || 'fa-pen') + '"></i> ' + inp.label + ' <span class="req">*</span></div>'
+                + '<input type="' + itype + '"' + imode + ' class="svc-input" id="svcLinkInput" placeholder="' + String(inp.placeholder).replace(/"/g, '&quot;') + '" autocomplete="off" dir="' + dir + '">'
+                + (inp.help ? '<div class="svc-input-help"><i class="fas fa-info-circle"></i> ' + inp.help + '</div>' : '')
+                + '</div>';
+        }
+        if (needQty) {
+            html += '<div class="svc-input-group" id="svcQtyGrp">'
+                + '<div class="svc-input-label"><i class="fas fa-sort-amount-up"></i> الكمية المطلوبة <span class="req">*</span></div>'
+                + '<input type="number" class="svc-input" id="svcQtyInput" placeholder="مثال: 1000" min="' + minQ + '" max="' + maxQ + '" step="1">'
+                + '<div class="svc-qty-range"><span>الحد الأدنى: ' + minQ.toLocaleString() + '</span><span>الحد الأقصى: ' + maxQ.toLocaleString() + '</span></div>'
+                + '</div>';
+        }
+        if (!inp && !needQty) html += '<div class="svc-input-help" style="text-align:center;padding:.6rem 0"><i class="fas fa-info-circle"></i> لا يحتاج هذا الطلب أي معلومة — اضغط "طلب" للتأكيد</div>';
+        container.innerHTML = html;
 
         var linkEl = document.getElementById('svcLinkInput');
         var qtyEl  = document.getElementById('svcQtyInput');
-        var barFill= document.getElementById('zNotifyBarFill');
 
+        function inpOk() { return !inp || smValidate(inp.type, linkEl.value) === ''; }
+        function qtyOk() { var q = parseInt(qtyEl && qtyEl.value, 10); return !needQty || (q >= minQ && q <= maxQ); }
         function updatePriceSvc() {
-            var qty = parseInt(qtyEl.value);
-            var linkOk = linkEl.value.trim().length > 8;
-            _updateSteps(s1, s2, s3, linkOk, qty >= minQ && qty <= maxQ);
+            _updateSteps(s1, s2, s3, inpOk(), qtyOk());
+            if (!needQty) {
+                document.getElementById('svcPriceAmt').textContent = (cfg.fixedPrice || 0).toFixed(2) + '$';
+                document.getElementById('svcPriceSub').textContent = 'سعر الباقة';
+                priceBox.style.display = 'block';
+                return;
+            }
+            var qty = parseInt(qtyEl.value, 10);
             if (qty >= minQ && ppt > 0) {
-                var price = (qty / 1000) * ppt;
-                document.getElementById('svcPriceAmt').textContent = price.toFixed(2) + '$';
+                document.getElementById('svcPriceAmt').textContent = ((qty / 1000) * ppt).toFixed(2) + '$';
                 document.getElementById('svcPriceSub').textContent = 'سعر الألف: ' + ppt.toFixed(2) + '$';
                 priceBox.style.display = 'block';
             } else {
                 priceBox.style.display = 'none';
             }
         }
-        linkEl.addEventListener('input', updatePriceSvc);
-        qtyEl.addEventListener('input',  updatePriceSvc);
+        if (linkEl) linkEl.addEventListener('input', updatePriceSvc);
+        if (qtyEl)  qtyEl.addEventListener('input',  updatePriceSvc);
+        updatePriceSvc();
 
         confirmBtn.onclick = function() {
-            var link = linkEl.value.trim();
-            var qty  = parseInt(qtyEl.value);
+            var val = linkEl ? linkEl.value.trim() : '';
+            var qty = qtyEl ? parseInt(qtyEl.value, 10) : 0;
+            if (linkEl) linkEl.classList.remove('has-error');
+            if (qtyEl)  qtyEl.classList.remove('has-error');
 
-            linkEl.classList.remove('has-error');
-            qtyEl.classList.remove('has-error');
-
-            if (!link || link.length < 10) {
-                linkEl.classList.add('has-error');
-                linkEl.focus();
-                showToast('يرجى إدخال الرابط أولاً', 'warn'); return;
+            if (inp) {
+                var err = smValidate(inp.type, val);
+                if (err) {
+                    linkEl.classList.add('has-error'); linkEl.focus();
+                    showToast(err === 'empty' ? 'يرجى إدخال ' + inp.label : err, 'warn'); return;
+                }
+                if (inp.type === 'link' && !/^https?:\/\//i.test(val)) val = 'https://' + val;
             }
-            if (!link.startsWith('http')) {
-                linkEl.classList.add('has-error');
-                linkEl.focus();
-                showToast('الرابط غير صحيح، يجب أن يبدأ بـ https://', 'warn'); return;
-            }
-            if (!qty || qty < minQ) {
-                qtyEl.classList.add('has-error');
-                qtyEl.focus();
+            if (needQty && (!qty || qty < minQ)) {
+                qtyEl.classList.add('has-error'); qtyEl.focus();
                 showToast('الحد الأدنى للكمية هو ' + minQ.toLocaleString(), 'warn'); return;
             }
-            if (qty > maxQ) {
-                qtyEl.classList.add('has-error');
-                qtyEl.focus();
+            if (needQty && qty > maxQ) {
+                qtyEl.classList.add('has-error'); qtyEl.focus();
                 showToast('الحد الأقصى للكمية هو ' + maxQ.toLocaleString(), 'warn'); return;
             }
 
-            // Add to cart with socialLink
-            addToCartWithLink(product.id, qty, link);
+            var line = {
+                id: product.id, name: product.name, basePrice: product.basePrice || product.price,
+                price: calculateSocialMediaPrice(product.id, needQty ? qty : 0),
+                quantity: 1, category: product.category, perThousand: product.perThousand || null
+            };
+            if (needQty) line.customQuantity = qty;
+            if (inp && inp.social) line.socialLink = val;
+            else if (inp) { line.smType = inp.type; line.smLabel = inp.label; line.smValue = val; }
+            cart.push(line);
+            localStorage.setItem('zoodnyCart', JSON.stringify(cart));
+            updateCartUI();
+            if (typeof checkForSocialMediaProducts === 'function') checkForSocialMediaProducts();
             document.getElementById('serviceInputModal').classList.remove('active');
             svcShowBottomNav();
         };

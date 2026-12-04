@@ -1,0 +1,20 @@
+<!DOCTYPE html><html><body style="margin:0"><iframe id="f" src="index.html" style="width:440px;height:960px;border:0"></iframe><pre id="o" style="display:none"></pre>
+<script>
+try{localStorage.setItem('zoodnyView','list');}catch(e){}
+var f=document.getElementById('f');
+f.onload=function(){ setTimeout(function(){
+  var w=f.contentWindow,d=f.contentDocument,out=[];
+  try{
+    var special=['ارقام للتطبيقات','تفعيلات بريميوم','اشتراكات VPN','اشتراكات التلفاز','برامج التصميم','games','social-media','arqam','rased','app'];
+    var cat=null;
+    if('prod'==='prod'){ var cs=w.eval('categories'); for(var i=0;i<cs.length;i++){ var id=cs[i].id; if(special.indexOf(id)<0 && id.indexOf('الدفع')<0 && w.eval('products').some(function(p){return p.category===id;})){cat=id;break;} } }
+    else cat='اشتراكات VPN';
+    w.showCategoryProducts(cat);
+    setTimeout(function(){ var g=d.getElementById('productsGrid'); w.scrollTo(0, d.getElementById('viewToggle').getBoundingClientRect().top + w.scrollY - 70);
+      out.push('cat='+cat+' list='+g.classList.contains('view-list')+' cards='+g.children.length);
+      var c=g.querySelector('.product-card .product-title'); if(c){ c.click(); out.push('details open after tap: '+d.getElementById('productDetailsModal').classList.contains('active')); d.getElementById('productDetailsModal').classList.remove('active'); }
+      document.getElementById('o').textContent=out.join(' | ');
+    },1200);
+  }catch(e){document.getElementById('o').textContent='ERR '+e;}
+},4500); };
+</script></body></html>

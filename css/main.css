@@ -3554,3 +3554,17 @@ html.zn-modal-open #floatingBalBadge{display:none !important}
 #productsGrid.view-list .platform-services-count,
 #productsGrid.view-list .product-price,
 #productsGrid.view-list .category-description{text-align:right !important;width:auto !important;align-self:flex-start}
+
+/* ══ تصنيفات الصفحة الرئيسية: بطاقات أنظف (البطاقة كلها تُضغط) ══ */
+.categories{padding-top:clamp(2.5rem,6vw,5rem) !important}
+#categoriesGrid .category-btn{display:none !important}
+#categoriesGrid .category-card{cursor:pointer;transition:transform .25s,box-shadow .25s}
+#categoriesGrid .category-card:hover{transform:translateY(-5px);box-shadow:0 16px 34px rgba(42,63,84,.16)}
+#categoriesGrid .category-count{display:inline-flex;align-items:center;gap:4px;margin-top:.35rem;padding:.12rem .6rem;border-radius:20px;background:#fff6e0;color:#8a5a00 !important;font-weight:800;font-size:.75rem}
+#categoriesGrid .category-count::before{content:'\f466';font-family:'Font Awesome 6 Free';font-weight:900;font-size:.7em;opacity:.8}
+.cat-empty-badge{display:inline-flex;align-items:center;gap:4px;margin-top:.35rem;padding:.12rem .55rem;border-radius:20px;background:#eceff3;color:#556;font-size:.68rem;font-weight:700}
+@media (max-width:768px){
+    #categoriesGrid .category-description{display:none}
+    #categoriesGrid .category-info{padding:.5rem .4rem .65rem !important}
+    #categoriesGrid .category-count{font-size:.62rem;padding:.08rem .45rem}
+}

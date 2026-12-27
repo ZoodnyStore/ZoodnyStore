@@ -178,10 +178,38 @@ function updateSocialMediaFieldLabel() {
 }
 
 // -------------------- عرض التصنيفات --------------------
+// ── أقسام تُعرض كمجموعات باقات: نسخ قديمة لها داخل products مكررة (لا تظهر في القسم، فقط في البحث) ──
+var ZOODNY_GROUP_CATS = ['اشتراكات VPN', 'الدفع الالكتروني', 'الدفع electronique', 'تفعيلات بريميوم'];
+function zoodnyIsLegacyGroupProduct(p) { return !!p && ZOODNY_GROUP_CATS.indexOf(p.category) !== -1; }
+// نحذفها من القائمة فور التحميل (وتُحذف أيضاً بعد كل تحديث من Firebase في product-manager.js)
+(function () {
+    try { for (var i = products.length - 1; i >= 0; i--) if (zoodnyIsLegacyGroupProduct(products[i])) products.splice(i, 1); } catch (e) {}
+})();
+
+// العدد الحقيقي لمحتوى كل قسم (بدل الرقم المكتوب يدوياً)
+function zoodnyCategoryCount(id) {
+    var by = function (cat) { return products.filter(function (p) { return p.category === cat; }).length; };
+    var rows = function (arr) { return arr.reduce(function (n, g) { return n + ((g.products || []).length || 0); }, 0); };
+    try {
+        if (id === 'games') return { n: gamesData.length, unit: 'لعبة' };
+        if (id === 'app') return { n: appsData.length, unit: 'تطبيق' };
+        if (id === 'تفعيلات بريميوم') return { n: rows(premiumActivationsData), unit: 'باقة' };
+        if (id === 'اشتراكات VPN') return { n: rows(vpnData), unit: 'باقة' };
+        if (String(id).indexOf('الدفع') !== -1) return { n: rows(electronicPaymentData), unit: 'بطاقة' };
+    } catch (e) {}
+    return { n: by(id), unit: id === 'social-media' ? 'خدمة' : 'منتج' };
+}
+function zoodnyIsAdminViewer() {
+    try { return !!(auth.currentUser && /^admin@zoodny\.com$/i.test(auth.currentUser.email || '')); } catch (e) { return false; }
+}
+
 function renderCategories() {
     categoriesGrid.innerHTML = '';
+    var admin = zoodnyIsAdminViewer();
     
     categories.forEach(category => {
+        var cnt = zoodnyCategoryCount(category.id);
+        if (!cnt.n && !admin) return;   // قسم فارغ لا يظهر للزبائن
         const categoryCard = document.createElement('a');
         categoryCard.className = 'category-card';
         categoryCard.setAttribute('data-aos', 'fade-up');
@@ -199,7 +227,8 @@ function renderCategories() {
                     <div class="category-info">
                         <h3 class="category-title">${category.name}</h3>
                         <p class="category-description">${category.description}</p>
-                        <p class="category-count">${category.count} منتج</p>
+                        <p class="category-count">${cnt.n} ${cnt.unit}</p>
+                        ${!cnt.n ? '<span class="cat-empty-badge"><i class="fas fa-eye-slash"></i> فارغ — مخفي عن الزبائن</span>' : ''}
                         <button class="category-btn" data-category="${category.id}">
                             <i class="fas fa-shopping-bag"></i> عرض المنتجات
                         </button>

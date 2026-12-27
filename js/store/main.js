@@ -696,6 +696,8 @@ function restoreBottomNav() {
 
         // 1. Main products array (accessories, social-media, rased…)
         products.forEach(function(p) {
+            // نسخ قديمة مكررة لباقات VPN/الدفع/البريميوم (الأصل يُضاف من المجموعات بالأسفل)
+            if (typeof zoodnyIsLegacyGroupProduct === 'function' && zoodnyIsLegacyGroupProduct(p)) return;
             addToIndex({
                 id:       p.id,
                 name:     p.name,

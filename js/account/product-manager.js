@@ -708,7 +708,8 @@
 
         // بطاقات التصنيفات في الصفحة الرئيسية
         try {
-            var sig = JSON.stringify(categories);
+            var sig = JSON.stringify(categories) + '|' + pmgIsAdminUser() + '|' +
+                (typeof zoodnyCategoryCount === 'function' ? categories.map(function (c) { return zoodnyCategoryCount(c.id).n; }).join(',') : '');
             if (sig !== pmgCatSig) {
                 pmgCatSig = sig;
                 if (typeof categoriesGrid !== 'undefined' && categoriesGrid && typeof renderCategories === 'function') {
@@ -1338,6 +1339,10 @@
 
     function pmgApplyVisibilityAndOrder() {
         var admin = pmgIsAdminUser();
+        // نسخ مكررة قديمة داخل products لأقسام تُعرض كمجموعات (VPN، الدفع، البريميوم) — الأصل في المجموعات
+        if (typeof zoodnyIsLegacyGroupProduct === 'function') {
+            for (var li = products.length - 1; li >= 0; li--) if (zoodnyIsLegacyGroupProduct(products[li])) products.splice(li, 1);
+        }
         PMG_SOURCES.forEach(function (src) {
             var arr = src.getArr();
             if (!admin) for (var i = arr.length - 1; i >= 0; i--) if (arr[i] && arr[i].availability === 'hidden') arr.splice(i, 1);
@@ -1910,6 +1915,12 @@
 
             var nameEl = $('pmgFieldsWrap').querySelector('[data-field="name"]');
             if (!nameEl || !nameEl.value.trim()) { alert('الرجاء إدخال اسم المنتج'); return; }
+            // منتج عام في قسم يعرض المجموعات فقط ← لن يظهر للزبائن
+            var catEl0 = $('pmgFieldsWrap').querySelector('[data-field="category"]');
+            if (src.key === 'products' && catEl0 && typeof zoodnyIsLegacyGroupProduct === 'function' && zoodnyIsLegacyGroupProduct({ category: catEl0.value.trim() })) {
+                alert('قسم "' + catEl0.value.trim() + '" يعرض المجموعات فقط، لذلك هذا المنتج لن يظهر للزبائن.\n\nلإضافة باقة: افتح المجموعة المناسبة (من القسم نفسه أو من القائمة: تفعيلات بريميوم / اشتراكات VPN / الدفع الالكتروني) وأضف سطراً في الباقات.');
+                return;
+            }
 
             // ── قراءة الحقول والتحقق من الأرقام قبل أي تعديل ──
             var values = {}, costVals = {}, badField = null;
